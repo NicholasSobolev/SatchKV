@@ -1,3 +1,5 @@
+#include "store.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <iostream>
@@ -5,6 +7,7 @@
 #include <string>
 
 int main() {
+    Store store{};
     while (true) {
         std::string input{};
         std::cout << "> ";
@@ -23,26 +26,38 @@ int main() {
 
         if (command.empty()) { continue; }
 
-        if (command == "EXIT") {
-            break;
-        } else if (command == "SET") {
+        if (command == "SET") {
             if (key.empty() || value.empty()) {
                 std::cerr << "usage: SET <key> <value>\n";
                 continue;
             }
-
-            std::cout << "command: " << command
-                      << ", key: " << key
-                      << ", value: " << value << '\n';
-        } else if (command == "GET" || command == "DELETE") {
+            
+            store.set(key, value); 
+            std::cout << "OK\n";
+            
+        } else if (command == "GET") {
             if (key.empty() || !value.empty()) {
-                std::cerr << "usage: " << command << " <key>\n";
+                std::cerr << "usage: GET <key>\n";
                 continue;
             }
+            
+            auto res = store.get(key);
+            if (res) { std::cout << *res << '\n'; }
+            else { std::cerr << "(not found)\n"; }
 
-            std::cout << "command: " << command
-                      << ", key: " << key << '\n';
-        } else {
+        } else if (command == "DELETE") {
+            if (key.empty() || !value.empty()) {
+                std::cerr << "usage: DELETE <key>\n";
+                continue;
+            }
+            
+            if (store.remove(key)) { std::cout << "OK\n"; }
+            else { std::cerr << "(not found)\n"; }
+            
+        } else if (command == "EXIT") {
+            break;
+        }  
+        else {
             std::cerr << "unknown command: " << originalCommand << '\n';
         }
     }
