@@ -6,59 +6,68 @@
 #include <sstream>
 #include <string>
 
+struct Line { 
+    std::string originalCommand{};
+    std::string command{};
+    std::string key{};
+    std::string value{};
+};
+
+Line parseLine(const std::string& input) {
+    Line line{};
+    std::istringstream iss{input};
+    iss >> line.command >> line.key;
+    std::getline(iss >> std::ws, line.value);
+    
+    line.originalCommand = line.command;
+    std::transform(line.command.begin(), line.command.end(), line.command.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+    return line;
+}
+
 int main() {
     Store store{};
     while (true) {
         std::string input{};
         std::cout << "> ";
         if (!std::getline(std::cin, input)) { break; }
+        Line line {parseLine(input)};
 
-        std::istringstream iss{input};
-        std::string command{};
-        std::string key{};
-        std::string value{};
-        iss >> command >> key;
-        std::getline(iss >> std::ws, value);
+        if (line.command.empty()) { continue; }
 
-        const std::string originalCommand{command};
-        std::transform(command.begin(), command.end(), command.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
-
-        if (command.empty()) { continue; }
-
-        if (command == "SET") {
-            if (key.empty() || value.empty()) {
+        if (line.command == "SET") {
+            if (line.key.empty() || line.value.empty()) {
                 std::cerr << "usage: SET <key> <value>\n";
                 continue;
             }
             
-            store.set(key, value); 
+            store.set(line.key, line.value); 
             std::cout << "OK\n";
             
-        } else if (command == "GET") {
-            if (key.empty() || !value.empty()) {
+        } else if (line.command == "GET") {
+            if (line.key.empty() || !line.value.empty()) {
                 std::cerr << "usage: GET <key>\n";
                 continue;
             }
             
-            auto res = store.get(key);
+            auto res = store.get(line.key);
             if (res) { std::cout << *res << '\n'; }
             else { std::cerr << "(not found)\n"; }
 
-        } else if (command == "DELETE") {
-            if (key.empty() || !value.empty()) {
+        } else if (line.command == "DELETE") {
+            if (line.key.empty() || !line.value.empty()) {
                 std::cerr << "usage: DELETE <key>\n";
                 continue;
             }
             
-            if (store.remove(key)) { std::cout << "OK\n"; }
+            if (store.remove(line.key)) { std::cout << "OK\n"; }
             else { std::cerr << "(not found)\n"; }
             
-        } else if (command == "EXIT") {
+        } else if (line.command == "EXIT") {
             break;
         }  
         else {
-            std::cerr << "unknown command: " << originalCommand << '\n';
+            std::cerr << "unknown command: " << line.originalCommand << '\n';
         }
     }
 
