@@ -9,6 +9,6 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 add_compile_options(-Wall -Wextra -Wpedantic -Wconversion)
 
 add_executable(satchkv src/main.cpp)
-add_library(satchkv_core src/store.cpp)
+add_library(satchkv_core src/store.cpp src/parser.cpp)
 target_include_directories(satchkv_core PUBLIC src)
 target_link_libraries(satchkv PRIVATE satchkv_core)

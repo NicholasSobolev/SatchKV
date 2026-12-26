@@ -3,3 +3,5 @@ build/
 
 # clangd (editor) cache
 .cache/
+
+*.log

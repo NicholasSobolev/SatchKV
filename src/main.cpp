@@ -1,32 +1,12 @@
 #include "store.hpp"
+#include "parser.hpp"
 
-#include <algorithm>
-#include <cctype>
 #include <iostream>
-#include <sstream>
 #include <string>
 
-struct Line { 
-    std::string originalCommand{};
-    std::string command{};
-    std::string key{};
-    std::string value{};
-};
-
-Line parseLine(const std::string& input) {
-    Line line{};
-    std::istringstream iss{input};
-    iss >> line.command >> line.key;
-    std::getline(iss >> std::ws, line.value);
-    
-    line.originalCommand = line.command;
-    std::transform(line.command.begin(), line.command.end(), line.command.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
-    return line;
-}
 
 int main() {
-    Store store{};
+    Store store{"satchkv.log"};
     while (true) {
         std::string input{};
         std::cout << "> ";
