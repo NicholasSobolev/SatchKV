@@ -17,3 +17,7 @@ enable_testing()
 add_executable(store_test tests/store_test.cpp)
 target_link_libraries(store_test PRIVATE satchkv_core)
 add_test(NAME store_test COMMAND store_test)
+
+add_executable(parser_test tests/parser_test.cpp)
+target_link_libraries(parser_test PRIVATE satchkv_core)
+add_test(NAME parser_test COMMAND parser_test)
