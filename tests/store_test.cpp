@@ -15,8 +15,16 @@ int main() {
         store.remove("name");
     }
 
+    const auto sizeBefore = std::filesystem::file_size(path);
     // A second Store on the same log acts as a restart.
     Store store{path};
+    const auto sizeAfter = std::filesystem::file_size(path);
+    if (sizeBefore != sizeAfter) {
+        std::cerr << "log size changed during restart: " << sizeBefore
+                  << " -> " << sizeAfter << " bytes\n";
+        return 1;
+    }
+
     auto res = store.get("name");
     if (res) {
         std::cerr << "deleted key came back after restart: " << *res << '\n';
