@@ -12,3 +12,8 @@ add_executable(satchkv src/main.cpp)
 add_library(satchkv_core src/store.cpp src/parser.cpp)
 target_include_directories(satchkv_core PUBLIC src)
 target_link_libraries(satchkv PRIVATE satchkv_core)
+
+enable_testing()
+add_executable(store_test tests/store_test.cpp)
+target_link_libraries(store_test PRIVATE satchkv_core)
+add_test(NAME store_test COMMAND store_test)
