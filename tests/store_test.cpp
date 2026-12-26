@@ -1,5 +1,6 @@
 #include "store.hpp"
 
+#include <exception>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -13,6 +14,12 @@ int main() {
         store.set("name", "satch");
         store.set("city", "paris");
         store.remove("name");
+
+        auto removed = store.get("name");
+        if (removed) {
+            std::cerr << "key still there right after remove: " << *removed << '\n';
+            return 1;
+        }
     }
 
     const auto sizeBefore = std::filesystem::file_size(path);
@@ -40,6 +47,14 @@ int main() {
     if (*kept != "paris") {
         std::cerr << "kept key has the wrong value after restart: " << *kept << '\n';
         return 1;
+    }
+
+    // The folder doesn't exist, so opening the log must throw.
+    try {
+        Store badStore{"nope/x.log"};
+        std::cerr << "no exception when the log could not be opened\n";
+        return 1;
+    } catch (const std::exception&) {
     }
 
     return 0;

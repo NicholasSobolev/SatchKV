@@ -3,8 +3,12 @@
 
 #include <ostream>
 #include <string>
+#include <stdexcept>
 
 Store::Store (const std::string& path) : logFile{path, std::ios::app} {
+    if (!logFile) {
+        throw std::runtime_error("Failed to open log: " + path);
+    }
     load(path);
 };
 
@@ -22,8 +26,11 @@ void Store::load(const std::string& path) {
 }
 
 void Store::set(const std::string& key, const std::string& value) {
-    storage[key] = value;
     logFile << "SET " << key << " " << value << '\n' << std::flush;
+    if (!logFile) {
+        throw std::runtime_error("Failed to write to log.");
+    }
+    storage[key] = value;
 }
 
 std::optional<std::string> Store::get(const std::string& key) const {
@@ -36,8 +43,13 @@ std::optional<std::string> Store::get(const std::string& key) const {
 }
 
 bool Store::remove(const std::string& key) {
-    if (storage.erase(key)) {
+    if (storage.contains(key)) {
         logFile << "DELETE " << key << '\n' << std::flush;
+        if (!logFile) {
+            throw std::runtime_error("Failed to write to log."); 
+        }
+        
+        storage.erase(key);
         return true;
     }
     
