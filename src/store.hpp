@@ -14,6 +14,8 @@ public:
     std::optional<std::string> get(const std::string& key) const;
     bool remove(const std::string& key);
 
+    void compact();
+
 private:
     std::unordered_map<std::string, std::string> storage{};
     std::string logPath;

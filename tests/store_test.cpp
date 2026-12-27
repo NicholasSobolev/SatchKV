@@ -110,6 +110,49 @@ static bool testCrashRecovery() {
     return true;
 }
 
+static bool testCompaction() {
+    // Overwritten and deleted records are dead weight that compaction should drop.
+    const std::string path{"store_compact_test.log"};
+    std::filesystem::remove(path);
+
+    {
+        Store store{path};
+        store.set("name", "Bob");
+        store.set("name", "Sam");
+        store.set("city", "Paris");
+        store.remove("city");
+
+        const auto sizeBeforeCompact = std::filesystem::file_size(path);
+        store.compact();
+        const auto sizeAfterCompact = std::filesystem::file_size(path);
+        if (sizeAfterCompact >= sizeBeforeCompact) {
+            std::cerr << "log did not shrink after compaction: " << sizeBeforeCompact << " -> "
+                      << sizeAfterCompact << " bytes\n";
+            return false;
+        }
+
+        // Compaction replaces the log file, so later writes must reach the new one.
+        store.set("country", "France");
+    }
+
+    // Reopen so the checks read the log, not the original store's memory.
+    Store compacted{path};
+    if (compacted.get("name") != "Sam") {
+        std::cerr << "live key is missing or wrong after compaction\n";
+        return false;
+    }
+    if (compacted.get("city")) {
+        std::cerr << "deleted key came back after compaction\n";
+        return false;
+    }
+    if (compacted.get("country") != "France") {
+        std::cerr << "key written after compaction is missing or wrong\n";
+        return false;
+    }
+
+    return true;
+}
+
 static bool testTornRecords() {
     // A crash can cut a record off at any byte, including inside its header.
     const std::string path{"store_torn_test.log"};
@@ -191,6 +234,9 @@ int main() {
         return 1;
     }
     if (!testCrashRecovery()) {
+        return 1;
+    }
+    if (!testCompaction()) {
         return 1;
     }
     if (!testTornRecords()) {

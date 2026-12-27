@@ -222,3 +222,30 @@ bool Store::remove(const std::string& key) {
     storage.erase(key);
     return true;
 }
+
+void Store::compact() {
+    const std::string tempPath{logPath + ".tmp"};
+
+    std::ofstream tempFile{tempPath};
+    if (!tempFile) {
+        throw std::runtime_error("Failed to open temp file: " + tempPath);
+    }
+    for (const auto& [key, value] : storage) {
+        const auto header = setHeader(key.size(), value.size());
+        tempFile << header << " " << checksum(header) << '\n';
+        tempFile << key << value << '\n';
+    }
+
+    tempFile.flush();
+    tempFile.close();
+    if (!tempFile) {
+        throw std::runtime_error("Failed to write or close temp file: " + tempPath);
+    }
+
+    std::filesystem::rename(tempPath, logPath);
+    logFile.close();
+    logFile.open(logPath, std::ios::app);
+    if (!logFile) {
+        throw std::runtime_error("Failed to open log file: " + logPath);
+    }
+}
