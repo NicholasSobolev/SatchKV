@@ -2,6 +2,7 @@
 #include "parser.hpp"
 
 #include <iostream>
+#include <stdexcept>
 #include <string>
 #include <exception>
 
@@ -23,8 +24,12 @@ int main() {
                     continue;
                 }
                 
-                store.set(line.key, line.value); 
-                std::cout << "OK\n";
+                try {
+                    store.set(line.key, line.value);
+                    std::cout << "OK\n";
+                } catch (const std::invalid_argument& err) {
+                    std::cerr << err.what() << '\n';
+                }
                 
             } else if (line.command == "GET") {
                 if (line.key.empty() || !line.value.empty()) {
