@@ -1,15 +1,19 @@
 #include "store.hpp"
+#include "logfile.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <istream>
+#include <fstream>
 #include <limits>
-#include <ostream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <format>
+#include <iterator>
+#include <utility>
 
 #include <zlib.h>
 
@@ -60,11 +64,9 @@ static bool readUnsigned(std::istream& input, T& result, char delimiter,
     return true;
 }
 
-Store::Store(const std::string& path) : logPath(path), logFile{path, std::ios::app} {
-    if (!logFile) {
-        throw std::runtime_error("Failed to open log: " + path);
-    }
+Store::Store(const std::string& path) : logPath(path), logFile{path} {
     load();
+    syncParentDirectory(logPath);
 }
 
 void Store::load() {
@@ -170,30 +172,34 @@ void Store::load() {
 
     if (std::filesystem::file_size(logPath) > static_cast<std::uintmax_t>(lastGoodPos)) {
         std::filesystem::resize_file(logPath, static_cast<std::uintmax_t>(lastGoodPos));
+        logFile.sync();
     }
 }
 
 void Store::appendRecord(std::string_view header, std::string_view key, std::string_view value) {
-    if (!logFile.is_open()) {
-        throw std::runtime_error("Log is closed: " + logPath);
-    }
-
+    if (writeFailed) { throw std::runtime_error("Write failed."); }
     const auto originalSize = std::filesystem::file_size(logPath);
-    logFile << header << " " << checksum(header) << '\n';
-    logFile << key << value << '\n' << std::flush;
-    if (logFile) {
-        return;
+    std::string record{header};
+
+    std::format_to(std::back_inserter(record),
+                   " {}\n{}{}\n",
+                   checksum(header),
+                   key,
+                   value);
+
+    try {
+        logFile.writeAll(record);
+        logFile.sync();
+    } catch (const std::runtime_error&) {
+        writeFailed = true;
+        std::error_code err;
+        std::filesystem::resize_file(logPath, originalSize, err);
+        if (err) { throw std::runtime_error("Failed to roll back log: " + err.message()); }
+        logFile.sync();
+        writeFailed = false;
+        throw;
     }
 
-    // Closing can retry buffered bytes, so finish it before rolling back the append.
-    logFile.close();
-    std::error_code error;
-    std::filesystem::resize_file(logPath, originalSize, error);
-    if (error) {
-        throw std::runtime_error("Failed to write and roll back log: " + logPath + ": " +
-                                 error.message());
-    }
-    throw std::runtime_error("Failed to write to log: " + logPath);
 }
 
 void Store::set(const std::string& key, const std::string& value) {
@@ -224,28 +230,25 @@ bool Store::remove(const std::string& key) {
 }
 
 void Store::compact() {
+    if (writeFailed) { throw std::runtime_error("Write failed."); }
     const std::string tempPath{logPath + ".tmp"};
 
-    std::ofstream tempFile{tempPath};
-    if (!tempFile) {
-        throw std::runtime_error("Failed to open temp file: " + tempPath);
-    }
+    LogFile tempLog{tempPath, LogFile::Mode::Truncate};
     for (const auto& [key, value] : storage) {
-        const auto header = setHeader(key.size(), value.size());
-        tempFile << header << " " << checksum(header) << '\n';
-        tempFile << key << value << '\n';
+        auto record = setHeader(key.size(), value.size());
+        const auto sum = checksum(record);
+
+        std::format_to(std::back_inserter(record),
+                       " {}\n{}{}\n",
+                       sum,
+                       key,
+                       value);
+        tempLog.writeAll(record);
     }
 
-    tempFile.flush();
-    tempFile.close();
-    if (!tempFile) {
-        throw std::runtime_error("Failed to write or close temp file: " + tempPath);
-    }
+    tempLog.sync();
 
     std::filesystem::rename(tempPath, logPath);
-    logFile.close();
-    logFile.open(logPath, std::ios::app);
-    if (!logFile) {
-        throw std::runtime_error("Failed to open log file: " + logPath);
-    }
+    logFile = std::move(tempLog);
+    syncParentDirectory(logPath);
 }

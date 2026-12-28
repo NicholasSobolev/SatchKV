@@ -1,10 +1,11 @@
 #pragma once
 
-#include <fstream>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+
+#include "logfile.hpp"
 
 class Store {
 public:
@@ -19,8 +20,9 @@ public:
 private:
     std::unordered_map<std::string, std::string> storage{};
     std::string logPath;
-    std::ofstream logFile;
+    LogFile logFile;
 
     void load();
     void appendRecord(std::string_view header, std::string_view key, std::string_view value = {});
+    bool writeFailed{false};
 };
